@@ -59,11 +59,14 @@
       .half:active { cursor: grabbing; }
       .half:focus-visible { box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
 
-      /* 値の表示は横並び：整数部（クラス最大幅の固定幅で右寄せ）｜小数点｜小数部＋単位。
+      /* 値の表示は横並び：整数部（クラス最大幅の固定幅で右寄せ）｜小数点｜小数部。
+         単位は行に入れず、各段の背景の透かし（.bg-unit）として置く。
          フォントサイズ・整数部の幅・ブロック全体の幅はすべて「桁数クラス」
          （符号の有無＋整数部の桁数）だけで決まり、ブロックは半面の中央に
          置かれる。クラス内では値が変わっても小数点は1pxも動かない */
       .value {
+        position: relative;
+        z-index: 1;
         display: flex;
         align-items: baseline;
         font-size: min(27cqw, 27cqh);
@@ -76,7 +79,23 @@
       }
       .value .int { text-align: right; flex: 0 0 auto; }
       .value .frac { text-align: left; flex: 0 0 auto; }
-      .value .unit { font-size: 0.44em; font-weight: 600; margin-left: 0.25em; }
+      /* 単位は数字の背景に大きな透かしとして置く。大きさは段の高さ
+         （ステージ高の約半分）の約75%＝37.5cqh、透過度は約30%。
+         色は各段の数字と同じ色（.half の color を継承）。
+         数字より背面に置き、タッチやドラッグには干渉しない */
+      .bg-unit {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 37.5cqh;
+        font-weight: 700;
+        line-height: 1;
+        opacity: 0.3;
+        pointer-events: none;
+      }
 
       .half.celsius { color: #f0b73e; }  /* 琥珀〜山吹系 */
       .half.fahrenheit { color: #b3c94e; } /* オリーブ〜若草系 */
@@ -92,14 +111,16 @@
     <main class="stage" aria-label="温度換算">
       <section class="half celsius" id="halfC" tabindex="0" role="slider"
                aria-label="摂氏" aria-valuenow="37.7" aria-valuetext="37.7℃">
-        <div class="value" id="valC"><span class="int" id="intC">37</span><span class="pt">.</span><span class="frac"><span id="fracC">7</span><span class="unit">℃</span></span></div>
+        <div class="bg-unit" aria-hidden="true">℃</div>
+        <div class="value" id="valC"><span class="int" id="intC">37</span><span class="pt">.</span><span class="frac"><span id="fracC">7</span></span></div>
       </section>
 
       <div class="hairline" aria-hidden="true"></div>
 
       <section class="half fahrenheit" id="halfF" tabindex="0" role="slider"
                aria-label="華氏" aria-valuenow="99.9" aria-valuetext="99.9°F">
-        <div class="value" id="valF"><span class="int" id="intF">99</span><span class="pt">.</span><span class="frac"><span id="fracF">9</span><span class="unit">°F</span></span></div>
+        <div class="bg-unit" aria-hidden="true">°F</div>
+        <div class="value" id="valF"><span class="int" id="intF">99</span><span class="pt">.</span><span class="frac"><span id="fracF">9</span></span></div>
       </section>
     </main>
 
@@ -154,7 +175,6 @@
         var DIGIT_EM = 0.712;  // 数字1桁の送り幅（em）
         var SIGN_EM = 0.412;   // マイナス符号の送り幅（em）
         var POINT_EM = 0.270;  // 小数点の送り幅（em）
-        var UNIT_EM = 0.65;    // 単位（左マージン込み）の幅の見積もり（em）
         var MAX_SIZE = 27;     // フォントサイズの上限（cqw / cqh 単位）
         var FRAME = 100;       // 基準枠の幅（cqw / cqh 単位）
         var SLACK = 1.04;      // 幅の見積もりへの余裕
@@ -162,7 +182,7 @@
           var neg = intStr.charAt(0) === '-';
           var digits = intStr.length - (neg ? 1 : 0);
           var intEm = (neg ? SIGN_EM : 0) + digits * DIGIT_EM;
-          var totalEm = intEm + POINT_EM + DIGIT_EM + UNIT_EM;
+          var totalEm = intEm + POINT_EM + DIGIT_EM;  // 単位は背景の透かしなので幅に数えない
           var s = Math.min(MAX_SIZE, FRAME / (totalEm * SLACK));
           valueEl.style.fontSize = 'min(' + s + 'cqw, ' + s + 'cqh)';
           intEl.style.width = intEm + 'em';
@@ -306,8 +326,12 @@
               var dt = (lastS.t - first.t) / 1000;
               if (dt > 0.01) {
                 var vPx = (lastS.pos - first.pos) / dt;
-                var mult = axis === 'x' ? 1 : V_MULT;
-                var vTemp = vPx / PX_PER_STEP * stepInC(unit) * mult;
+                // 慣性の初速は軸によらず縦ドラッグ（V_MULT倍）相当にそろえる。
+                // 横はドラッグ感度が縦の1/10なので、そのまま換算すると初速が
+                // 1/10になり、停止速度を下回って慣性がほぼ発生しないか、
+                // 発生しても進み具合が縦の1/10になってすぐ止まって見える。
+                // ドラッグ中の感度自体は変えず、離した瞬間の初速だけをそろえる
+                var vTemp = vPx / PX_PER_STEP * stepInC(unit) * V_MULT;
                 if (Math.abs(vTemp) >= STOP_VEL) startMomentum(vTemp);
               }
             }
