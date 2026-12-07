@@ -85,9 +85,11 @@
         text-align: center;
         flex: 0 0 auto;
       }
-      .num .d   { width: 0.60em; }  /* 数字1桁 */
-      .num .pt  { width: 0.30em; }  /* 小数点 */
-      .num .sgn { width: 0.36em; }  /* マイナス符号 */
+      /* 以下の幅は実測できない環境向けのフォールバック（余裕のある値）。
+         通常は起動時に JS が実測した幅を各スロットへ inline で設定する */
+      .num .d   { width: 0.78em; }  /* 数字1桁 */
+      .num .pt  { width: 0.45em; }  /* 小数点 */
+      .num .sgn { width: 0.55em; }  /* マイナス符号 */
 
       .value .unit { font-size: min(11cqw, 11cqh); font-weight: 600; margin-left: min(1.2cqw, 1.2cqh); }
 
@@ -146,17 +148,50 @@
           return Math.round(c * 10) / 10;
         }
 
-        /* スロット幅（em）。CSS の .num .d / .pt / .sgn と一致させること */
-        var W_DIGIT = 0.60, W_POINT = 0.30, W_SIGN = 0.36;
+        /* スロット幅（em）。初期値は CSS と同じフォールバック値で、
+           起動時に実際に使われるフォントで実測して上書きする。
+           決め打ちの 0.60em では実グリフより狭く、丸い数字が隣へはみ出して
+           値ごとに揺れて見えたため、実測値を正とする */
+        var W_DIGIT = 0.78, W_POINT = 0.45, W_SIGN = 0.55;
 
-        // 表示文字列を1文字ずつ固定幅スロットの span に分解する
+        // 実際に描画されるフォント（太さを含む computed font）で 0〜9・小数点・
+        // 符号を Canvas 実測し、最も幅広な数字の幅を数字スロット幅にする。
+        // 実測できなければ false を返し、フォールバック幅のままにする
+        function measureWidths() {
+          try {
+            var cs = getComputedStyle(numC);
+            var SIZE = 100;
+            var cv = document.createElement('canvas');
+            var ctx = cv.getContext('2d');
+            if (!ctx) return false;
+            ctx.font = cs.fontWeight + ' ' + SIZE + 'px ' + cs.fontFamily;
+            var maxD = 0;
+            for (var i = 0; i <= 9; i++) {
+              var w = ctx.measureText(String(i)).width;
+              if (w > maxD) maxD = w;
+            }
+            var wp = ctx.measureText('.').width;
+            var ws = ctx.measureText('-').width;
+            if (!(maxD > 0)) return false;
+            // サブピクセルの丸めではみ出さないよう僅かな余裕を足す
+            W_DIGIT = maxD / SIZE + 0.01;
+            if (wp > 0) W_POINT = wp / SIZE + 0.01;
+            if (ws > 0) W_SIGN = ws / SIZE + 0.01;
+            return true;
+          } catch (e) {
+            return false;
+          }
+        }
+
+        // 表示文字列を1文字ずつ固定幅スロットの span に分解する。
+        // スロット幅は現在の実測値（またはフォールバック）を inline で焼き込む
         function slots(str) {
           var out = '';
           for (var i = 0; i < str.length; i++) {
             var ch = str.charAt(i);
-            if (ch === '.') out += '<span class="pt">.</span>';
-            else if (ch === '-') out += '<span class="sgn">-</span>';
-            else out += '<span class="d">' + ch + '</span>';
+            if (ch === '.') out += '<span class="pt" style="width:' + W_POINT + 'em">.</span>';
+            else if (ch === '-') out += '<span class="sgn" style="width:' + W_SIGN + 'em">-</span>';
+            else out += '<span class="d" style="width:' + W_DIGIT + 'em">' + ch + '</span>';
           }
           return out;
         }
@@ -171,10 +206,11 @@
         }
 
         // フォントサイズは桁数（＝スロット幅の合計）だけで決める。
-        // 基準は「888.8」（整数3桁＋小数1桁）が従来どおり 27 になる幅
-        var BASE_EM = 3 * W_DIGIT + W_POINT + W_DIGIT; // 2.70em
+        // 基準は「888.8」（整数3桁＋小数1桁）が従来どおり 27 になる幅。
+        // 実測幅が変わると基準も変わるので、呼び出しのたびに計算する
+        function baseEm() { return 3 * W_DIGIT + W_POINT + W_DIGIT; }
         function fit(numEl, str) {
-          var s = Math.min(27, Math.max(10, 27 * BASE_EM / emWidth(str)));
+          var s = Math.min(27, Math.max(10, 27 * baseEm() / emWidth(str)));
           numEl.style.fontSize = 'min(' + s + 'cqw, ' + s + 'cqh)';
         }
 
@@ -343,7 +379,15 @@
 
         attachDrag(halfC, valC, 'C');
         attachDrag(halfF, valF, 'F');
+        measureWidths();
         render();
+        // フォント読み込みが終わったら実測し直して描き直す
+        // （読み込み前は代替フォントの幅を測ってしまうため）
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(function () {
+            if (measureWidths()) render();
+          });
+        }
       })();
     </script>
   </body>
