@@ -79,9 +79,11 @@
       }
       .value .int { text-align: right; flex: 0 0 auto; }
       .value .frac { text-align: left; flex: 0 0 auto; }
-      /* 単位は数字の背景に大きな透かしとして置く。大きさは段の高さ
-         （ステージ高の約半分）の約55%＝27.5cqh、透過度は約30%。
-         色は各段の数字と同じ色（.half の color を継承）。
+      /* 単位は数字の背景に大きな透かしとして置く。大きさは面積比で決める：
+         文字ボックス（emボックス）の面積が段の面積の75%になるフォント
+         サイズを、JS がレイアウト時に段の実寸と文字列の送り幅から計算して
+         インラインで設定する（下の 27.5cqh は JS が効くまでの初期値）。
+         透過度は約30%。色は各段の数字と同じ色（.half の color を継承）。
          数字より背面に置き、タッチやドラッグには干渉しない。
          配置は上段の ℃ が左上、下段の °F が右下。端に寄せつつ、
          グリフ全体が見えるよう少し内側に余白を取る */
@@ -360,9 +362,57 @@
           });
         }
 
+        /* ---- 背景透かしのサイズ（面積比75%） ----
+           透かしの文字ボックス（emボックス：幅＝フォントサイズ×文字列の
+           送り幅、高さ＝フォントサイズ）の面積が、その段の面積の75%に
+           なるフォントサイズにする。℃（1文字）と °F（2文字）では送り幅が
+           違うので、文字列ごとに Canvas で送り幅を実測して別々に計算する。
+           ただしボックスが段の内側（余白を除く）からはみ出す場合は、
+           内側に収まる大きさを上限とする。計算はレイアウト時（初期表示と
+           リサイズ時）に実際の段の幅・高さから行う */
+        var AREA_RATIO = 0.75;   // 段の面積に対する文字ボックス面積の割合
+        var bgC = halfC.querySelector('.bg-unit');
+        var bgF = halfF.querySelector('.bg-unit');
+        var measureCtx = document.createElement('canvas').getContext('2d');
+
+        // 文字列の送り幅（em）。実際に使われるフォント・ウェイトで実測する
+        function advanceEm(el) {
+          var cs = getComputedStyle(el);
+          measureCtx.font = cs.fontWeight + ' 100px ' + cs.fontFamily;
+          return measureCtx.measureText(el.textContent).width / 100;
+        }
+
+        function layoutBgUnit(half, bg) {
+          var adv = advanceEm(bg);
+          if (!(adv > 0)) return;
+          var cs = getComputedStyle(bg);
+          var innerW = half.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+          var innerH = half.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+          if (innerW <= 0 || innerH <= 0) return;
+          // ボックス面積 fs^2 × adv が段の面積の75%になる fs
+          var fs = Math.sqrt(AREA_RATIO * half.clientWidth * half.clientHeight / adv);
+          // 上限：ボックスが段の内側（余白を除く）に収まる大きさ
+          fs = Math.min(fs, innerH, innerW / adv);
+          bg.style.fontSize = fs + 'px';
+        }
+
+        function layoutBgUnits() {
+          layoutBgUnit(halfC, bgC);
+          layoutBgUnit(halfF, bgF);
+        }
+
+        if (window.ResizeObserver) {
+          var bgRO = new ResizeObserver(layoutBgUnits);
+          bgRO.observe(halfC);
+          bgRO.observe(halfF);
+        }
+        window.addEventListener('resize', layoutBgUnits);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutBgUnits);
+
         attachDrag(halfC, 'C');
         attachDrag(halfF, 'F');
         render();
+        layoutBgUnits();
       })();
     </script>
   </body>
