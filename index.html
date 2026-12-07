@@ -88,8 +88,8 @@
          配置は JS が left / top を直接設定する絶対配置。横は ℃ が左、
          °F が右で、ボックス幅の約5%だけ外側へずらしてグリフの端が少し
          はみ出す。縦は両方とも中央のヘアライン側へ寄せ、℃ はインクの
-         下端、°F はインクの上端がヘアラインにちょうど接する（越えない）
-         位置を、段端を基準に直接計算する。ステージ外へのはみ出しは
+         下端、°F はインクの上端がヘアラインから段の高さの約2.5%だけ
+         離れる位置を、段端を基準に直接計算する。ステージ外へのはみ出しは
          .stage の overflow: hidden で切り取られる */
       .bg-unit {
         position: absolute;
@@ -378,9 +378,9 @@
            横位置：℃ は左、°F は右のうえ、外側へボックス幅の約5%ずらして
            グリフの端が少しはみ出すようにする。
            縦位置：両方とも中央のヘアラインに寄せる。上段の ℃ はインクの
-           下端が段の下端（ヘアライン）に、下段の °F はインクの上端が
-           段の上端（ヘアライン）にちょうど接する（越えない）よう、インク
-           端の実位置を段端基準で直接決める。ベースラインの位置は行
+           下端が段の下端（ヘアライン）から、下段の °F はインクの上端が
+           段の上端（ヘアライン）から、段の高さの約2.5%だけ離れるよう、
+           インク端の実位置を段端基準で直接決める。ベースラインの位置は行
            ボックスや em ボックスの前提から推定せず、透かし内のプローブ
            （ベースラインに下端が一致する高さ0の inline-block）の実
            レイアウト位置を getBoundingClientRect で実測する。インクの
@@ -390,7 +390,7 @@
            幅・高さから行う */
         var AREA_RATIO = 0.65;   // 段の面積に対する文字ボックス面積の割合
         var OVERFLOW_RATIO = 0.05; // 横方向の外側へのずらし量（ボックス幅に対する割合）
-        var TOUCH_EPS = 0.5;     // インク端を段端から内側へ置く余裕（px）。接して見える範囲で、線を越えない側に倒す
+        var GAP_RATIO = 0.025;   // インク端と段端（中央線）の間の隙間（段の高さに対する割合）
         var bgC = halfC.querySelector('.bg-unit');
         var bgF = halfF.querySelector('.bg-unit');
         var probeC = bgC.querySelector('.bg-probe');
@@ -432,15 +432,16 @@
           // プローブの下端から測る。これと Canvas のインク実測で、要素の
           // 上端からインク端までの実距離が確定する
           var baseline = probe.getBoundingClientRect().bottom - bg.getBoundingClientRect().top;
+          var gap = GAP_RATIO * H;  // 中央線からインク端までの隙間
           var top;
           if (touchBottom) {
-            // インク下端（top + baseline + inkDesc×fs）を段の下端の
-            // TOUCH_EPS 内側に一致させる
-            top = (H - TOUCH_EPS) - baseline - met.inkDesc * fs;
+            // インク下端（top + baseline + inkDesc×fs）を段の下端から
+            // gap だけ内側に置く
+            top = (H - gap) - baseline - met.inkDesc * fs;
           } else {
-            // インク上端（top + baseline − inkAsc×fs）を段の上端の
-            // TOUCH_EPS 内側に一致させる
-            top = TOUCH_EPS - baseline + met.inkAsc * fs;
+            // インク上端（top + baseline − inkAsc×fs）を段の上端から
+            // gap だけ内側に置く
+            top = gap - baseline + met.inkAsc * fs;
           }
           bg.style.top = top + 'px';
         }
