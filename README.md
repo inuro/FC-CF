@@ -1,25 +1,33 @@
 # FC-CF
 
-**これは Muse Charm 専用のスペース（Space）のリポジトリです。**
+**This repository contains a Space built exclusively for Muse Charm.**
 
-FC-CF は、摂氏（℃）と華氏（°F）を換算するだけのスペースです。スマホや PC のブラウザ向けではなく、Meta の Muse Charm の小さな正方形画面で使うために作られています。
+FC-CF is a Celsius ⇄ Fahrenheit converter Space. It is not made for phone or PC browsers — it is designed for the small square screen of Meta's Muse Charm.
 
-> FC-CF is a Celsius ⇄ Fahrenheit converter Space built **exclusively for Muse Charm** (Meta's pocket AI device).
+[日本語版 README はこちら](README-ja.md)
 
-## 再現方法
+![FC-CF running on a Muse Charm](demo.gif)
 
-自分の Muse に「このリポジトリの通りに作って」と頼めば、このスペースを再現できます。
+![FC-CF on a Muse Charm](photo.jpg)
 
-- 実装の正本は同梱の `index.html`（単一ファイル）です。挙動やデザインはソースが仕様を兼ねます。Muse はこれを読み取り、そのままスペース（Space）として作成してください。
-- 対象は Muse Charm の画面です。通常の Web ページやスマホ向けに作り替えないでください。
+## How to recreate it
 
-## Charm での開き方
+Ask your own Muse to "build it according to this repository" and it can recreate this Space.
 
-スペースは、会話の中に表示されたスペースのカードを Charm の画面でタップ（「Open」ボタン）すると全画面で開きます。声で「開いて」と頼むだけでは開きません。作った Muse に「スペースのカードを出して」と頼み、Charm 側でカードの Open をタップしてください。
+- The source of truth is the included `index.html` (a single file). Behavior and design are specified by the source itself — Muse should read it and create it as a Space as-is.
+- The target is the Muse Charm screen. Do not adapt it into a regular web page or a phone UI.
 
-## 実機検証
+## How to open it on the Charm
 
-2026-12-06、Muse で作成し、Muse Charm 実機で表示と操作を確認済み。
+A Space opens full-screen on the Charm when you tap the Space card shown in your conversation (the **Open** button) on the device itself. Asking by voice alone will not open it — have Muse present the Space card in the conversation, then tap Open on the Charm.
+
+## Verified on real hardware
+
+Created with Muse and verified on a real Muse Charm on December 6, 2026 — display, drag, momentum, and double-tap reset all confirmed on the device (see the GIF and photo above).
+
+## License
+
+MIT — see [LICENSE](LICENSE).
 
 ---
 
