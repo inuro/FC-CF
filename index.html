@@ -59,15 +59,14 @@
       .half:active { cursor: grabbing; }
       .half:focus-visible { box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
 
-      /* 値の表示は3列グリッド：整数部（右寄せ）｜小数点（固定アンカー）｜小数部＋単位（左寄せ）。
-         小数点の左端は基準枠の60%位置に固定され、値が変わっても動かない。
-         上段・下段で基準枠の幅と位置が同じなので、小数点が縦に揃う */
+      /* 値の表示は横並び：整数部（クラス最大幅の固定幅で右寄せ）｜小数点｜小数部＋単位。
+         フォントサイズ・整数部の幅・ブロック全体の幅はすべて「桁数クラス」
+         （符号の有無＋整数部の桁数）だけで決まり、ブロックは半面の中央に
+         置かれる。クラス内では値が変わっても小数点は1pxも動かない */
       .value {
-        display: grid;
-        grid-template-columns: 60% auto 1fr;
+        display: flex;
         align-items: baseline;
-        width: min(100cqw, 100cqh);
-        font-size: min(22.5cqw, 22.5cqh);
+        font-size: min(27cqw, 27cqh);
         font-weight: 700;
         line-height: 1;
         font-variant-numeric: tabular-nums;
@@ -75,8 +74,8 @@
         pointer-events: none;
         white-space: nowrap;
       }
-      .value .int { text-align: right; }
-      .value .frac { text-align: left; }
+      .value .int { text-align: right; flex: 0 0 auto; }
+      .value .frac { text-align: left; flex: 0 0 auto; }
       .value .unit { font-size: 0.44em; font-weight: 600; margin-left: 0.25em; }
 
       .half.celsius { color: #f0b73e; }  /* 琥珀〜山吹系 */
@@ -144,20 +143,29 @@
           return { int: s.slice(0, dot), frac: s.slice(dot + 1), str: s };
         }
 
-        /* フォントサイズは基本 min(22.5cqw, 22.5cqh)。
-           整数部が左トラック（基準枠の60%）に収まらないときだけ、
-           左トラック幅から逆算して縮小する。1文字の幅は実測最大級の
-           0.72em で保守的に見積もる（符号も1文字分として数える）。
-           小数点はグリッドの列位置で固定されるため、縮小しても動かない */
-        var BASE = 22.5;    // 基本フォントサイズ（cqw / cqh 単位）
-        var TRACK = 60;     // 左トラック幅（基準枠100に対する割合）
-        var CHAR_EM = 0.72; // 1文字の幅の見積もり（em）
-        function fit(valueEl, intStr) {
-          var chars = intStr.length; // 符号も含めた文字数
-          var wEm = chars * CHAR_EM;
-          var s = BASE;
-          if (wEm * BASE > TRACK) s = TRACK / wEm;
+        /* レイアウトは「桁数クラス」（符号の有無＋整数部の桁数）だけで決める。
+           クラス内ではフォントサイズ・整数部の固定幅・ブロック全体の幅が
+           すべて一定で、ブロックは半面の中央に置かれるため、値が変わっても
+           小数点は1pxも動かない。クラスが変わる瞬間だけ一段切り替わる。
+           幅の見積もりはヒラギノW6の実測送り幅（数字0.712em・符号0.412em・
+           小数点0.270em）を基準に、全体へ少し余裕を持たせる。
+           フォントサイズは、そのクラスの最も幅広な内容が基準枠（100単位）に
+           収まる最大サイズとし、上限は27単位 */
+        var DIGIT_EM = 0.712;  // 数字1桁の送り幅（em）
+        var SIGN_EM = 0.412;   // マイナス符号の送り幅（em）
+        var POINT_EM = 0.270;  // 小数点の送り幅（em）
+        var UNIT_EM = 0.65;    // 単位（左マージン込み）の幅の見積もり（em）
+        var MAX_SIZE = 27;     // フォントサイズの上限（cqw / cqh 単位）
+        var FRAME = 100;       // 基準枠の幅（cqw / cqh 単位）
+        var SLACK = 1.04;      // 幅の見積もりへの余裕
+        function layout(valueEl, intEl, intStr) {
+          var neg = intStr.charAt(0) === '-';
+          var digits = intStr.length - (neg ? 1 : 0);
+          var intEm = (neg ? SIGN_EM : 0) + digits * DIGIT_EM;
+          var totalEm = intEm + POINT_EM + DIGIT_EM + UNIT_EM;
+          var s = Math.min(MAX_SIZE, FRAME / (totalEm * SLACK));
           valueEl.style.fontSize = 'min(' + s + 'cqw, ' + s + 'cqh)';
+          intEl.style.width = intEm + 'em';
         }
 
         function render() {
@@ -166,8 +174,8 @@
           fracC.textContent = pc.frac;
           intF.textContent = pf.int;
           fracF.textContent = pf.frac;
-          fit(valC, pc.int);
-          fit(valF, pf.int);
+          layout(valC, intC, pc.int);
+          layout(valF, intF, pf.int);
           halfC.setAttribute('aria-valuenow', pc.str);
           halfC.setAttribute('aria-valuetext', pc.str + '℃');
           halfF.setAttribute('aria-valuenow', pf.str);
