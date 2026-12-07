@@ -10,6 +10,10 @@ FC-CF is a Celsius ⇄ Fahrenheit converter Space. It is not made for phone or P
 
 ![FC-CF on a Muse Charm](photo.jpg)
 
+## Web version
+
+The same `index.html` is also published as a phone web app: https://fc-cf.inuro.dev — open it on your phone and add it to your home screen to use it like an app.
+
 ## How to recreate it
 
 Ask your own Muse to "build it according to this repository" and it can recreate this Space.
