@@ -141,6 +141,7 @@
         var STEP = 0.1;          // 操作側の単位での最小刻み（0.1℃ / 0.1°F）
         var PX_PER_STEP = 12;    // 横ドラッグで0.1度（操作側単位）進むのに必要な移動量（px）
         var V_MULT = 7.5;        // 上下ドラッグは左右の7.5倍の変化率
+        var INERTIA_MULT = 10;   // 慣性の初速換算の倍率（軸によらず固定）
         var LOCK_PX = 10;        // 軸ロックが決まるまでの移動量（px）
         var INIT_C = 37.7;       // 99.9°F に相当する摂氏（表示上 99.9°F になる値）
 
@@ -338,12 +339,12 @@
               var dt = (lastS.t - first.t) / 1000;
               if (dt > 0.01) {
                 var vPx = (lastS.pos - first.pos) / dt;
-                // 慣性の初速は、ドラッグ中と同じ軸別倍率で値速度（℃/秒）に
-                // 換算する。倍率をドラッグ感度と初速換算の両方に一貫して
-                // 効かせることで、「ドラッグで進む量＋慣性で進む量」の合計の
-                // 縦横比が V_MULT（7.5倍）になる。慣性の減衰・停止は値空間で
-                // 行うため、軸によらず同じ滑り方になる
-                var vTemp = vPx / PX_PER_STEP * stepInC(unit) * (axis === 'x' ? 1 : V_MULT);
+                // 慣性の初速は、ドラッグ中の軸別倍率（V_MULT）とは別に、
+                // 軸によらない固定倍率 INERTIA_MULT（10倍）で値速度（℃/秒）
+                // に換算する。ドラッグの倍率をそのまま使うと横フリックの
+                // 初速が小さくなり、停止閾値にすぐ届いて滑らなくなる。
+                // 慣性の減衰・停止は値空間で行うため、軸によらず同じ滑り方になる
+                var vTemp = vPx / PX_PER_STEP * stepInC(unit) * INERTIA_MULT;
                 if (Math.abs(vTemp) >= STOP_VEL) startMomentum(vTemp);
               }
             }
