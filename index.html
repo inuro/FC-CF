@@ -28,17 +28,19 @@
         -webkit-font-smoothing: antialiased;
       }
 
-      /* ステージは画面全体（100vw × 100dvh）。上下段が画面の高さいっぱいに伸びる。
+      /* ステージは position: fixed で画面そのものに貼り付ける。ホーム画面
+         アプリでは html/body の height:100% と 100dvh が食い違い、body の
+         grid 中央寄せでステージが縦にずれるため、高さ単位に依存しない
+         fixed 配置で回避する。上下段が画面の高さいっぱいに伸びる。
          サイズ指定は min(cqw, cqh) で、横長画面では高さ基準に収まる */
       .stage {
-        width: 100vw;
-        height: 100dvh;
+        position: fixed;
+        inset: 0;
         container-type: size;
         background: #171712;
         color: #f2efe6;
         display: flex;
         flex-direction: column;
-        position: relative;
         overflow: hidden;
         user-select: none;
         -webkit-user-select: none;
@@ -88,7 +90,7 @@
          配置は JS が left / top を直接設定する絶対配置。横は ℃ が左、
          °F が右で、ボックス幅の約5%だけ外側へずらしてグリフの端が少し
          はみ出す。縦は両方とも中央のヘアライン側へ寄せ、℃ はインクの
-         下端、°F はインクの上端がヘアラインから段の高さの約2.5%だけ
+         下端、°F はインクの上端がヘアラインから段の高さの約3.75%だけ
          離れる位置を、段端を基準に直接計算する。ステージ外へのはみ出しは
          .stage の overflow: hidden で切り取られる */
       .bg-unit {
@@ -390,7 +392,7 @@
            幅・高さから行う */
         var AREA_RATIO = 0.65;   // 段の面積に対する文字ボックス面積の割合
         var OVERFLOW_RATIO = 0.05; // 横方向の外側へのずらし量（ボックス幅に対する割合）
-        var GAP_RATIO = 0.025;   // インク端と段端（中央線）の間の隙間（段の高さに対する割合）
+        var GAP_RATIO = 0.0375;   // インク端と段端（中央線）の間の隙間（段の高さに対する割合）
         var bgC = halfC.querySelector('.bg-unit');
         var bgF = halfF.querySelector('.bg-unit');
         var probeC = bgC.querySelector('.bg-probe');
