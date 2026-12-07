@@ -59,39 +59,25 @@
       .half:active { cursor: grabbing; }
       .half:focus-visible { box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
 
+      /* 値の表示は3列グリッド：整数部（右寄せ）｜小数点（固定アンカー）｜小数部＋単位（左寄せ）。
+         小数点の左端は基準枠の60%位置に固定され、値が変わっても動かない。
+         上段・下段で基準枠の幅と位置が同じなので、小数点が縦に揃う */
       .value {
-        display: flex;
+        display: grid;
+        grid-template-columns: 60% auto 1fr;
         align-items: baseline;
-        justify-content: center;
+        width: min(100cqw, 100cqh);
+        font-size: min(22.5cqw, 22.5cqh);
         font-weight: 700;
         line-height: 1;
         font-variant-numeric: tabular-nums;
         letter-spacing: -0.02em;
-        will-change: transform;
         pointer-events: none;
         white-space: nowrap;
       }
-      .value .num { font-size: min(27cqw, 27cqh); }
-
-      /* 数字は1文字ずつ固定幅スロットに入れる。スロット幅は桁数だけで決まるので、
-         値が変わっても小数点の位置も全体の幅も動かない */
-      .num {
-        display: inline-flex;
-        align-items: baseline;
-        letter-spacing: 0;
-      }
-      .num .d, .num .pt, .num .sgn {
-        display: inline-block;
-        text-align: center;
-        flex: 0 0 auto;
-      }
-      /* 以下の幅は実測できない環境向けのフォールバック（余裕のある値）。
-         通常は起動時に JS が実測した幅を各スロットへ inline で設定する */
-      .num .d   { width: 0.78em; }  /* 数字1桁 */
-      .num .pt  { width: 0.45em; }  /* 小数点 */
-      .num .sgn { width: 0.55em; }  /* マイナス符号 */
-
-      .value .unit { font-size: min(11cqw, 11cqh); font-weight: 600; margin-left: min(1.2cqw, 1.2cqh); }
+      .value .int { text-align: right; }
+      .value .frac { text-align: left; }
+      .value .unit { font-size: 0.44em; font-weight: 600; margin-left: 0.25em; }
 
       .half.celsius { color: #f0b73e; }  /* 琥珀〜山吹系 */
       .half.fahrenheit { color: #b3c94e; } /* オリーブ〜若草系 */
@@ -107,14 +93,14 @@
     <main class="stage" aria-label="温度換算">
       <section class="half celsius" id="halfC" tabindex="0" role="slider"
                aria-label="摂氏" aria-valuenow="37.7" aria-valuetext="37.7℃">
-        <div class="value" id="valC"><span class="num"><span class="d">3</span><span class="d">7</span><span class="pt">.</span><span class="d">7</span></span><span class="unit">℃</span></div>
+        <div class="value" id="valC"><span class="int" id="intC">37</span><span class="pt">.</span><span class="frac"><span id="fracC">7</span><span class="unit">℃</span></span></div>
       </section>
 
       <div class="hairline" aria-hidden="true"></div>
 
       <section class="half fahrenheit" id="halfF" tabindex="0" role="slider"
                aria-label="華氏" aria-valuenow="99.9" aria-valuetext="99.9°F">
-        <div class="value" id="valF"><span class="num"><span class="d">9</span><span class="d">9</span><span class="pt">.</span><span class="d">9</span></span><span class="unit">°F</span></div>
+        <div class="value" id="valF"><span class="int" id="intF">99</span><span class="pt">.</span><span class="frac"><span id="fracF">9</span><span class="unit">°F</span></span></div>
       </section>
     </main>
 
@@ -131,16 +117,17 @@
 
         var halfC = document.getElementById('halfC');
         var halfF = document.getElementById('halfF');
-        var numC = document.querySelector('#valC .num');
-        var numF = document.querySelector('#valF .num');
         var valC = document.getElementById('valC');
         var valF = document.getElementById('valF');
+        var intC = document.getElementById('intC');
+        var fracC = document.getElementById('fracC');
+        var intF = document.getElementById('intF');
+        var fracF = document.getElementById('fracF');
 
         function toF(c) { return c * 9 / 5 + 32; }
         function toC(f) { return (f - 32) * 5 / 9; }
         // 操作側単位の1刻み（0.1度）を℃に換算した値
         function stepInC(unit) { return unit === 'F' ? STEP * 5 / 9 : STEP; }
-        function fmt(c) { return c.toFixed(1); }  // 摂氏・華氏とも常に小数第1位まで
 
         // 操作側の単位で0.1刻みにスナップする（もう片方は換算して表示する）
         function snap(c, unit) {
@@ -148,82 +135,43 @@
           return Math.round(c * 10) / 10;
         }
 
-        /* スロット幅（em）。初期値は CSS と同じフォールバック値で、
-           起動時に実際に使われるフォントで実測して上書きする。
-           決め打ちの 0.60em では実グリフより狭く、丸い数字が隣へはみ出して
-           値ごとに揺れて見えたため、実測値を正とする */
-        var W_DIGIT = 0.78, W_POINT = 0.45, W_SIGN = 0.55;
-
-        // 実際に描画されるフォント（太さを含む computed font）で 0〜9・小数点・
-        // 符号を Canvas 実測し、最も幅広な数字の幅を数字スロット幅にする。
-        // 実測できなければ false を返し、フォールバック幅のままにする
-        function measureWidths() {
-          try {
-            var cs = getComputedStyle(numC);
-            var SIZE = 100;
-            var cv = document.createElement('canvas');
-            var ctx = cv.getContext('2d');
-            if (!ctx) return false;
-            ctx.font = cs.fontWeight + ' ' + SIZE + 'px ' + cs.fontFamily;
-            var maxD = 0;
-            for (var i = 0; i <= 9; i++) {
-              var w = ctx.measureText(String(i)).width;
-              if (w > maxD) maxD = w;
-            }
-            var wp = ctx.measureText('.').width;
-            var ws = ctx.measureText('-').width;
-            if (!(maxD > 0)) return false;
-            // サブピクセルの丸めではみ出さないよう僅かな余裕を足す
-            W_DIGIT = maxD / SIZE + 0.01;
-            if (wp > 0) W_POINT = wp / SIZE + 0.01;
-            if (ws > 0) W_SIGN = ws / SIZE + 0.01;
-            return true;
-          } catch (e) {
-            return false;
-          }
+        // 表示用に整数部と小数部へ分解する。|v| < 0.05 は 0 として表示し、
+        // -0.0 のマイナス符号がチラつくのを防ぐ
+        function parts(v) {
+          if (Math.abs(v) < 0.05) v = 0;
+          var s = v.toFixed(1);  // 摂氏・華氏とも常に小数第1位まで
+          var dot = s.indexOf('.');
+          return { int: s.slice(0, dot), frac: s.slice(dot + 1), str: s };
         }
 
-        // 表示文字列を1文字ずつ固定幅スロットの span に分解する。
-        // スロット幅は現在の実測値（またはフォールバック）を inline で焼き込む
-        function slots(str) {
-          var out = '';
-          for (var i = 0; i < str.length; i++) {
-            var ch = str.charAt(i);
-            if (ch === '.') out += '<span class="pt" style="width:' + W_POINT + 'em">.</span>';
-            else if (ch === '-') out += '<span class="sgn" style="width:' + W_SIGN + 'em">-</span>';
-            else out += '<span class="d" style="width:' + W_DIGIT + 'em">' + ch + '</span>';
-          }
-          return out;
-        }
-
-        // 文字列の幅（em）。実際の数字ではなく桁数だけで決まる
-        // （スロット幅は最も幅広な数字でも収まる前提なので、桁数が同じなら幅は一定）
-        function emWidth(str) {
-          var neg = str.charAt(0) === '-';
-          var body = neg ? str.slice(1) : str;
-          var intLen = body.split('.')[0].length;
-          return (neg ? W_SIGN : 0) + intLen * W_DIGIT + W_POINT + W_DIGIT;
-        }
-
-        // フォントサイズは桁数（＝スロット幅の合計）だけで決める。
-        // 基準は「888.8」（整数3桁＋小数1桁）が従来どおり 27 になる幅。
-        // 実測幅が変わると基準も変わるので、呼び出しのたびに計算する
-        function baseEm() { return 3 * W_DIGIT + W_POINT + W_DIGIT; }
-        function fit(numEl, str) {
-          var s = Math.min(27, Math.max(10, 27 * baseEm() / emWidth(str)));
-          numEl.style.fontSize = 'min(' + s + 'cqw, ' + s + 'cqh)';
+        /* フォントサイズは基本 min(22.5cqw, 22.5cqh)。
+           整数部が左トラック（基準枠の60%）に収まらないときだけ、
+           左トラック幅から逆算して縮小する。1文字の幅は実測最大級の
+           0.72em で保守的に見積もる（符号も1文字分として数える）。
+           小数点はグリッドの列位置で固定されるため、縮小しても動かない */
+        var BASE = 22.5;    // 基本フォントサイズ（cqw / cqh 単位）
+        var TRACK = 60;     // 左トラック幅（基準枠100に対する割合）
+        var CHAR_EM = 0.72; // 1文字の幅の見積もり（em）
+        function fit(valueEl, intStr) {
+          var chars = intStr.length; // 符号も含めた文字数
+          var wEm = chars * CHAR_EM;
+          var s = BASE;
+          if (wEm * BASE > TRACK) s = TRACK / wEm;
+          valueEl.style.fontSize = 'min(' + s + 'cqw, ' + s + 'cqh)';
         }
 
         function render() {
-          var cs = fmt(tempC), fs = fmt(toF(tempC));
-          numC.innerHTML = slots(cs);
-          numF.innerHTML = slots(fs);
-          fit(numC, cs);
-          fit(numF, fs);
-          halfC.setAttribute('aria-valuenow', cs);
-          halfC.setAttribute('aria-valuetext', cs + '℃');
-          halfF.setAttribute('aria-valuenow', fs);
-          halfF.setAttribute('aria-valuetext', fs + '°F');
+          var pc = parts(tempC), pf = parts(toF(tempC));
+          intC.textContent = pc.int;
+          fracC.textContent = pc.frac;
+          intF.textContent = pf.int;
+          fracF.textContent = pf.frac;
+          fit(valC, pc.int);
+          fit(valF, pf.int);
+          halfC.setAttribute('aria-valuenow', pc.str);
+          halfC.setAttribute('aria-valuetext', pc.str + '℃');
+          halfF.setAttribute('aria-valuenow', pf.str);
+          halfF.setAttribute('aria-valuetext', pf.str + '°F');
         }
 
         function setTemp(c) {
@@ -289,7 +237,7 @@
           }
         }
 
-        function attachDrag(half, valueEl, unit) {
+        function attachDrag(half, unit) {
           var dragging = false;
           var startX = 0, startY = 0, startTemp = 0, downAt = 0;
           var axis = null;      // 'x' | 'y'（ロック後に確定）
@@ -325,24 +273,18 @@
             var pos = axisPos(dx, dy);
             var mult = axis === 'x' ? 1 : V_MULT;
             // 起点からの総移動量で連続値を出すので、小さな移動も切り捨てずに累積する。
-            // 表示は setTemp 内のスナップで、0.1度刻みの境界を越えたときに1目盛ずつ変わる
+            // 表示は setTemp 内のスナップで、0.1度刻みの境界を越えたときに1目盛ずつ変わる。
+            // 数値要素はドラッグ中も一切平行移動させない（transform を付けると
+            // スナップ境界ごとに跳ね返る鋸歯状の揺れになるため）
             setTemp(startTemp + pos / PX_PER_STEP * stepInC(unit) * mult);
 
             samples.push({ t: performance.now(), pos: pos });
             if (samples.length > 24) samples.shift();
-
-            // スナップ位置までの端数を少しだけ数字に伝えて、引っ張っている感触を出す
-            var snappedPx = (tempC - startTemp) / (stepInC(unit) * mult) * PX_PER_STEP;
-            var rest = (pos - snappedPx) * 0.25;
-            valueEl.style.transform = axis === 'x'
-              ? 'translateX(' + rest + 'px)'
-              : 'translateY(' + (-rest) + 'px)';
           });
 
           function end() {
             if (!dragging) return;
             dragging = false;
-            valueEl.style.transform = '';
             var now = performance.now();
 
             // ほとんど動かず短時間で離れたらタップとして扱う
@@ -377,17 +319,9 @@
           });
         }
 
-        attachDrag(halfC, valC, 'C');
-        attachDrag(halfF, valF, 'F');
-        measureWidths();
+        attachDrag(halfC, 'C');
+        attachDrag(halfF, 'F');
         render();
-        // フォント読み込みが終わったら実測し直して描き直す
-        // （読み込み前は代替フォントの幅を測ってしまうため）
-        if (document.fonts && document.fonts.ready) {
-          document.fonts.ready.then(function () {
-            if (measureWidths()) render();
-          });
-        }
       })();
     </script>
   </body>
