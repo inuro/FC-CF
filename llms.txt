@@ -1,0 +1,32 @@
+# Celsius / Fahrenheit Converter (℃⇄℉)
+
+> A single-page web app that converts between Celsius and Fahrenheit. It shows one temperature in both units at once: Celsius (°C) in the top half of the screen and Fahrenheit (°F) in the bottom half. Dragging either half changes the temperature in that half's unit in 0.1-degree steps, and the other half follows with the converted value. The app runs entirely in the browser; it has no accounts, no saved settings, and no server-side state.
+
+Live site: https://fc-cf.inuro.dev/
+Source and specification: https://github.com/inuro/FC-CF (specification: SPEC.md in that repository)
+
+## What it does
+
+- Both halves always show the same temperature, converted between Celsius and Fahrenheit (F = C × 9/5 + 32).
+- Values are always displayed with exactly one decimal place.
+- The value snaps to 0.1-degree steps in the unit of the half being operated; the other half shows the exact conversion of the snapped value.
+- Initial value on load: 37.7 °C, displayed as 99.9 °F.
+- Each half has a large, faint watermark of its unit symbol (℃ top-left, °F bottom-right) behind the digits. The watermark is decorative; the unit is not part of the number text.
+
+## How to operate it
+
+All interaction is by touch or mouse drag (pointer events) on either half, unless noted otherwise.
+
+- Horizontal drag: 12 px of movement changes the temperature by 0.1 degrees in the dragged half's unit.
+- Vertical drag: changes the temperature at 10 times the horizontal rate. Dragging up increases the value.
+- Small movements accumulate: the value is computed from the total displacement since the drag started, so slow drags are not rounded away.
+- Drags have momentum: a flick keeps the value moving with exponential decay after release (decay 3.0/s, stopping below 3 °C/s). Touching the screen again stops the momentum immediately.
+- Double-tap (two taps within 350 ms): resets the temperature to the initial value, 99.9 °F (37.7 °C).
+- Keyboard (when a half has focus): arrow keys change the value by 0.1 degrees, PageUp/PageDown by 5 degrees, Home resets to the initial value.
+
+## Notes for agents
+
+- There is no URL parameter, form, or API for setting the temperature; state exists only in the page. To set a specific temperature, drive the drag gestures (or the keyboard) and read the result from the page text.
+- Each half's value is plain DOM text split into integer part, decimal point, and fraction part; read the three spans together (e.g. "99" + "." + "9").
+- The digits never slide or shift while dragging: within the same digit-count class (sign + number of integer digits) the decimal point stays at a fixed position, so values can be read reliably at any moment.
+- The page is a single self-contained HTML file with no network calls at runtime.

@@ -11,10 +11,31 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="℃⇄℉" />
-
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
-    <title>温度換算</title>
+    <title>℃⇄℉</title>
+    <meta name="description" content="A Celsius / Fahrenheit temperature converter. The same temperature is shown in Celsius (°C) in the top half and in Fahrenheit (°F) in the bottom half. Drag either half to change the temperature in 0.1-degree steps of that unit, and the other half updates with the converted value in sync. A horizontal drag of 12px moves 0.1 degree; a vertical drag moves at 10x that rate, with momentum (inertia) after a flick. Double-tap to reset to the initial value of 99.9°F (37.7°C)." />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "℃⇄℉",
+      "alternateName": "温度換算",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Any",
+      "browserRequirements": "Requires JavaScript",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "description": "A Celsius / Fahrenheit temperature converter. The same temperature is shown in Celsius (°C) in the top half and in Fahrenheit (°F) in the bottom half. Drag either half to change the temperature in 0.1-degree steps of that unit, and the other half updates with the converted value in sync. A horizontal drag of 12px moves 0.1 degree; a vertical drag moves at 10x that rate, with momentum (inertia) after a flick. Double-tap to reset to the initial value of 99.9°F (37.7°C).",
+      "featureList": [
+        "Shows the same temperature in Celsius (°C) in the top half and in Fahrenheit (°F) in the bottom half",
+        "Drag either half to change the temperature in 0.1-degree steps of that half's unit, with the other half converting and updating in sync",
+        "Horizontal drag: 12px moves 0.1 degree",
+        "Vertical drag: 10x the horizontal rate",
+        "Momentum (inertia): the value keeps sliding after a flick and eases to a stop",
+        "Double-tap to reset to the initial value of 99.9°F (37.7°C)"
+      ]
+    }
+    </script>
     <style>
       * { box-sizing: border-box; }
       html, body { height: 100%; }
@@ -387,7 +408,7 @@
            グリフの端が少しはみ出すようにする。
            縦位置：両方とも中央のヘアラインに寄せる。上段の ℃ はインクの
            下端が段の下端（ヘアライン）から、下段の °F はインクの上端が
-           段の上端（ヘアライン）から、段の高さの約3.75%だけ離れるよう、
+           段の上端（ヘアライン）から、段の高さの約2.5%だけ離れるよう、
            インク端の実位置を段端基準で直接決める。ベースラインの位置は行
            ボックスや em ボックスの前提から推定せず、透かし内のプローブ
            （ベースラインに下端が一致する高さ0の inline-block）の実
