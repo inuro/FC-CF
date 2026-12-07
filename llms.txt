@@ -17,11 +17,11 @@ Source and specification: https://github.com/inuro/FC-CF (specification: SPEC.md
 
 All interaction is by touch or mouse drag (pointer events) on either half, unless noted otherwise.
 
-- Horizontal drag: 12 px of movement changes the temperature by 0.1 degrees in the dragged half's unit.
-- Vertical drag: changes the temperature at 10 times the horizontal rate. Dragging up increases the value.
+- Horizontal drag: changes the temperature in 0.1-degree steps in the dragged half's unit.
+- Vertical drag: changes the temperature faster than a horizontal drag. Dragging up increases the value.
 - Small movements accumulate: the value is computed from the total displacement since the drag started, so slow drags are not rounded away.
-- Drags have momentum: a flick keeps the value moving with exponential decay after release (decay 3.0/s, stopping below 3 °C/s). Touching the screen again stops the momentum immediately.
-- Double-tap (two taps within 350 ms): resets the temperature to the initial value, 99.9 °F (37.7 °C).
+- Drags have momentum: a flick keeps the value moving with momentum after release, gradually slowing to a stop on a step boundary. Touching the screen again stops the momentum immediately.
+- Double-tap: resets the temperature to the initial value, 99.9 °F (37.7 °C).
 - Keyboard (when a half has focus): arrow keys change the value by 0.1 degrees, PageUp/PageDown by 5 degrees, Home resets to the initial value.
 
 ## Notes for agents

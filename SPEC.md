@@ -61,6 +61,7 @@
 
 - Web 版のページタイトル（`<title>`）は記号表記「℃⇄℉」とする（ホーム画面名・manifest の short_name と同じ表記にするという確定判断）。
 - AIエージェント向けの説明は英語で、次の3点に同じ内容（摂氏と華氏の換算であること、機能と操作の概要、ドラッグ操作への言及を含む）を入れる：`<meta name="description">`、schema.org の JSON-LD（WebApplication、featureList 付き。name は「℃⇄℉」、日本語名「温度換算」は alternateName）、サイト直下の `/llms.txt`（機能・操作方法・状態の読み方を構造化したテキスト）。
+- 説明文には実装定数（ピクセル数・ミリ秒・倍率・減衰値など）を書かない。利用者から見える挙動（刻み幅・初期値など）は書いてよい。
 - llms.txt はデプロイ対象ファイルに含める（.github/workflows/deploy.yml の dist 組み立てに含めること）。
 
 ## 9. 変更手順
