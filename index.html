@@ -82,19 +82,28 @@
       /* 単位は数字の背景に大きな透かしとして置く。大きさは段の高さ
          （ステージ高の約半分）の約55%＝27.5cqh、透過度は約30%。
          色は各段の数字と同じ色（.half の color を継承）。
-         数字より背面に置き、タッチやドラッグには干渉しない */
+         数字より背面に置き、タッチやドラッグには干渉しない。
+         配置は上段の ℃ が左上、下段の °F が右下。端に寄せつつ、
+         グリフ全体が見えるよう少し内側に余白を取る */
       .bg-unit {
         position: absolute;
         inset: 0;
         z-index: 0;
         display: flex;
-        align-items: center;
-        justify-content: center;
         font-size: 27.5cqh;
         font-weight: 700;
         line-height: 1;
         opacity: 0.3;
         pointer-events: none;
+        padding: 3.5cqh 5cqw;
+      }
+      .half.celsius .bg-unit {
+        align-items: flex-start;
+        justify-content: flex-start;
+      }
+      .half.fahrenheit .bg-unit {
+        align-items: flex-end;
+        justify-content: flex-end;
       }
 
       .half.celsius { color: #f0b73e; }  /* 琥珀〜山吹系 */
