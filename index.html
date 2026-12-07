@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>温度換算</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #0b0b09;
+        display: grid;
+        place-items: center;
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* 正方形ステージ：Charm の 480×480 では画面いっぱい、
+         スマホ・PC では画面に収まる最大の正方形を中央に置く */
+      .stage {
+        width: min(100vw, 100dvh);
+        height: min(100vw, 100dvh);
+        max-width: 100vw;
+        max-height: 100dvh;
+        container-type: size;
+        background: #171712;
+        color: #f2efe6;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      .half {
+        flex: 1 1 0;
+        min-height: 0;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        cursor: grab;
+        touch-action: none;
+        outline: none;
+      }
+      .half:active { cursor: grabbing; }
+      .half:focus-visible { box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
+
+      .value {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        font-weight: 700;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+        will-change: transform;
+        pointer-events: none;
+        white-space: nowrap;
+      }
+      .value .num { font-size: 27cqw; }
+      .value .unit { font-size: 11cqw; font-weight: 600; margin-left: 1.2cqw; }
+
+      .half.celsius { color: #f0b73e; }  /* 琥珀〜山吹系 */
+      .half.fahrenheit { color: #b3c94e; } /* オリーブ〜若草系 */
+
+      .hairline {
+        flex: 0 0 auto;
+        height: 3px;
+        background: rgba(242,239,230,.6);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="stage" aria-label="温度換算">
+      <section class="half celsius" id="halfC" tabindex="0" role="slider"
+               aria-label="摂氏" aria-valuenow="37.7" aria-valuetext="37.7℃">
+        <div class="value" id="valC"><span class="num">37.7</span><span class="unit">℃</span></div>
+      </section>
+
+      <div class="hairline" aria-hidden="true"></div>
+
+      <section class="half fahrenheit" id="halfF" tabindex="0" role="slider"
+               aria-label="華氏" aria-valuenow="99.9" aria-valuetext="99.9°F">
+        <div class="value" id="valF"><span class="num">99.9</span><span class="unit">°F</span></div>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        var STEP = 0.1;          // 操作側の単位での最小刻み（0.1℃ / 0.1°F）
+        var PX_PER_STEP = 12;    // 横ドラッグで0.1度（操作側単位）進むのに必要な移動量（px）
+        var V_MULT = 10;         // 上下ドラッグは左右の10倍の変化率
+        var LOCK_PX = 10;        // 軸ロックが決まるまでの移動量（px）
+        var INIT_C = 37.7;       // 99.9°F に相当する摂氏（表示上 99.9°F になる値）
+
+        var tempC = INIT_C;      // 内部は摂氏の小数で保持する
+        var activeUnit = 'C';    // 直近に操作した側の単位。スナップはこの単位の0.1刻みで行う
+
+        var halfC = document.getElementById('halfC');
+        var halfF = document.getElementById('halfF');
+        var numC = document.querySelector('#valC .num');
+        var numF = document.querySelector('#valF .num');
+        var valC = document.getElementById('valC');
+        var valF = document.getElementById('valF');
+
+        function toF(c) { return c * 9 / 5 + 32; }
+        function toC(f) { return (f - 32) * 5 / 9; }
+        // 操作側単位の1刻み（0.1度）を℃に換算した値
+        function stepInC(unit) { return unit === 'F' ? STEP * 5 / 9 : STEP; }
+        function fmt(c) { return c.toFixed(1); }  // 摂氏・華氏とも常に小数第1位まで
+
+        // 操作側の単位で0.1刻みにスナップする（もう片方は換算して表示する）
+        function snap(c, unit) {
+          if (unit === 'F') return toC(Math.round(toF(c) * 10) / 10);
+          return Math.round(c * 10) / 10;
+        }
+
+        // 桁数が増えたら数字がはみ出さないようフォントを縮める
+        function fit(numEl, str) {
+          var len = str.length;
+          numEl.style.fontSize = (len <= 5 ? 27 : Math.max(10, 27 * 5.2 / len)) + 'cqw';
+        }
+
+        function render() {
+          var cs = fmt(tempC), fs = fmt(toF(tempC));
+          numC.textContent = cs;
+          numF.textContent = fs;
+          fit(numC, cs);
+          fit(numF, fs);
+          halfC.setAttribute('aria-valuenow', cs);
+          halfC.setAttribute('aria-valuetext', cs + '℃');
+          halfF.setAttribute('aria-valuenow', fs);
+          halfF.setAttribute('aria-valuetext', fs + '°F');
+        }
+
+        function setTemp(c) {
+          var next = snap(c, activeUnit);
+          if (next !== tempC) { tempC = next; render(); }
+        }
+
+        // 操作側の単位で d 度だけ動かす（キーボード操作用）
+        function stepBy(d) {
+          if (activeUnit === 'F') setTemp(toC(toF(tempC) + d));
+          else setTemp(tempC + d);
+        }
+
+        function setExact(c) {
+          if (c !== tempC) { tempC = c; render(); }
+        }
+
+        /* ---- 慣性（モメンタム） ----
+           指を離した時点の速度（℃/秒）で滑り続け、指数関数的に減速して止まる。
+           画面に触れ直す（pointerdown）と即座に止まる。 */
+        var momId = null;   // requestAnimationFrame の id
+        var momAcc = 0;     // 慣性中の連続位置（℃、刻みに丸める前の値）
+        var momVel = 0;     // 現在の速度（℃/秒）
+        var DECAY = 3.0;    // 摩擦の強さ（1/秒）。速度は約0.23秒で半分になる
+        var STOP_VEL = 3;   // この速度（℃/秒）を下回ったら停止して刻みに吸着
+
+        function stopMomentum() {
+          if (momId !== null) { cancelAnimationFrame(momId); momId = null; }
+          momVel = 0;
+        }
+
+        function startMomentum(vel) {
+          stopMomentum();
+          momAcc = tempC;
+          momVel = vel;
+          var last = performance.now();
+          function frame(now) {
+            var dt = Math.min(0.05, (now - last) / 1000);
+            last = now;
+            momAcc += momVel * dt;
+            momVel *= Math.exp(-DECAY * dt);
+            setTemp(momAcc);
+            if (Math.abs(momVel) >= STOP_VEL) {
+              momId = requestAnimationFrame(frame);
+            } else {
+              momId = null;
+              momVel = 0;
+              setTemp(momAcc); // 最後に刻みへ吸着
+            }
+          }
+          momId = requestAnimationFrame(frame);
+        }
+
+        /* ---- ダブルタップで初期値（99.9°F）へリセット ---- */
+        var lastTapAt = 0;
+        function noteTap(now) {
+          if (now - lastTapAt < 350) {
+            lastTapAt = 0;
+            stopMomentum();
+            setExact(INIT_C);
+          } else {
+            lastTapAt = now;
+          }
+        }
+
+        function attachDrag(half, valueEl, unit) {
+          var dragging = false;
+          var startX = 0, startY = 0, startTemp = 0, downAt = 0;
+          var axis = null;      // 'x' | 'y'（ロック後に確定）
+          var samples = [];     // {t, pos} pos はロック軸方向の符号付き移動量（px）
+
+          function axisPos(dx, dy) { return axis === 'x' ? dx : -dy; } // 上方向を正にする
+
+          half.addEventListener('pointerdown', function (e) {
+            stopMomentum();  // 触れ直したら慣性は即座に止まる
+            activeUnit = unit;  // この半分の単位でスナップする（慣性中も継続）
+            dragging = true;
+            axis = null;
+            samples = [];
+            startX = e.clientX;
+            startY = e.clientY;
+            startTemp = tempC;
+            downAt = performance.now();
+            try { half.setPointerCapture(e.pointerId); } catch (err) {}
+            e.preventDefault();
+          });
+
+          half.addEventListener('pointermove', function (e) {
+            if (!dragging) return;
+            var dx = e.clientX - startX;
+            var dy = e.clientY - startY;
+
+            if (!axis) {
+              // 開始から数フレームの移動ベクトルの大きい方の軸にロックする
+              if (Math.max(Math.abs(dx), Math.abs(dy)) < LOCK_PX) return;
+              axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+            }
+
+            var pos = axisPos(dx, dy);
+            var mult = axis === 'x' ? 1 : V_MULT;
+            // 起点からの総移動量で連続値を出すので、小さな移動も切り捨てずに累積する。
+            // 表示は setTemp 内のスナップで、0.1度刻みの境界を越えたときに1目盛ずつ変わる
+            setTemp(startTemp + pos / PX_PER_STEP * stepInC(unit) * mult);
+
+            samples.push({ t: performance.now(), pos: pos });
+            if (samples.length > 24) samples.shift();
+
+            // スナップ位置までの端数を少しだけ数字に伝えて、引っ張っている感触を出す
+            var snappedPx = (tempC - startTemp) / (stepInC(unit) * mult) * PX_PER_STEP;
+            var rest = (pos - snappedPx) * 0.25;
+            valueEl.style.transform = axis === 'x'
+              ? 'translateX(' + rest + 'px)'
+              : 'translateY(' + (-rest) + 'px)';
+          });
+
+          function end() {
+            if (!dragging) return;
+            dragging = false;
+            valueEl.style.transform = '';
+            var now = performance.now();
+
+            // ほとんど動かず短時間で離れたらタップとして扱う
+            if (!axis && now - downAt < 300) { noteTap(now); return; }
+            if (!axis) return;
+
+            // 直近120msのサンプルから離した瞬間の速度（px/秒）を出す
+            var win = samples.filter(function (s) { return s.t >= now - 120; });
+            if (win.length >= 2) {
+              var first = win[0], lastS = win[win.length - 1];
+              var dt = (lastS.t - first.t) / 1000;
+              if (dt > 0.01) {
+                var vPx = (lastS.pos - first.pos) / dt;
+                var mult = axis === 'x' ? 1 : V_MULT;
+                var vTemp = vPx / PX_PER_STEP * stepInC(unit) * mult;
+                if (Math.abs(vTemp) >= STOP_VEL) startMomentum(vTemp);
+              }
+            }
+            axis = null;
+            samples = [];
+          }
+          half.addEventListener('pointerup', end);
+          half.addEventListener('pointercancel', end);
+
+          half.addEventListener('keydown', function (e) {
+            activeUnit = unit;
+            if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { stopMomentum(); stepBy(STEP); e.preventDefault(); }
+            else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { stopMomentum(); stepBy(-STEP); e.preventDefault(); }
+            else if (e.key === 'PageUp') { stopMomentum(); stepBy(5); e.preventDefault(); }
+            else if (e.key === 'PageDown') { stopMomentum(); stepBy(-5); e.preventDefault(); }
+            else if (e.key === 'Home') { stopMomentum(); setExact(INIT_C); e.preventDefault(); }
+          });
+        }
+
+        attachDrag(halfC, valC, 'C');
+        attachDrag(halfF, valF, 'F');
+        render();
+      })();
+    </script>
+  </body>
+</html>
